@@ -3,103 +3,173 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Demo Bank</title>
+<title>Pet Shop</title>
 <style>
-  body { font-family: system-ui, sans-serif; margin: 0; background: #f4f6f9; color: #1f2937; }
-  header { background: #1e3a8a; color: #fff; padding: 16px 24px; font-size: 20px; }
-  main { max-width: 900px; margin: 24px auto; padding: 0 16px; display: grid; gap: 20px; }
-  .card { background: #fff; border-radius: 8px; padding: 20px; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
-  table { width: 100%; border-collapse: collapse; }
-  th, td { text-align: left; padding: 8px; border-bottom: 1px solid #e5e7eb; }
-  td.num { text-align: right; }
-  form { display: flex; flex-wrap: wrap; gap: 10px; }
-  input, select, button { padding: 8px; font-size: 14px; }
-  button { background: #1e3a8a; color: #fff; border: 0; border-radius: 4px; cursor: pointer; }
-  #msg { margin-top: 10px; font-weight: 600; }
+  body { font-family: system-ui, sans-serif; margin: 0; background: #fdf8f2; color: #2d2a26; }
+  header { background: #e07a2f; color: #fff; padding: 16px 24px; font-size: 22px; font-weight: 700; }
+  main { max-width: 1100px; margin: 20px auto; padding: 0 16px; }
+  #filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  #filters button { border: 1px solid #e07a2f; background: #fff; color: #e07a2f; border-radius: 20px; padding: 6px 14px; cursor: pointer; font-size: 14px; }
+  #filters button.active { background: #e07a2f; color: #fff; }
+  #grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px; }
+  .card { background: #fff; border-radius: 12px; padding: 16px; box-shadow: 0 1px 4px rgba(0,0,0,.08); display: flex; flex-direction: column; gap: 6px; }
+  .card.sold { opacity: .55; }
+  .emoji { font-size: 40px; }
+  .name { font-size: 18px; font-weight: 700; }
+  .meta { color: #6b6259; font-size: 14px; }
+  .price { font-size: 20px; font-weight: 700; color: #1a7f37; }
+  .badge { align-self: flex-start; font-size: 12px; padding: 2px 8px; border-radius: 10px; background: #e6f4ea; color: #1a7f37; }
+  .sold .badge { background: #fde2e1; color: #b42318; }
+  button.primary { background: #e07a2f; color: #fff; border: 0; border-radius: 6px; padding: 8px; cursor: pointer; font-size: 14px; }
+  button.primary:disabled { background: #c9c2ba; cursor: not-allowed; }
+  .panel { background: #fff; border-radius: 12px; padding: 20px; margin-top: 24px; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+  .panel form { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
+  input, select { padding: 8px; font-size: 14px; border: 1px solid #d6cfc7; border-radius: 6px; font-family: inherit; }
+  dialog { border: 0; border-radius: 12px; padding: 20px; max-width: 360px; width: 90%; }
+  dialog form { display: grid; gap: 10px; }
+  #msg { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); padding: 10px 18px; border-radius: 8px; color: #fff; display: none; }
 </style>
 </head>
 <body>
-<header>Demo Bank</header>
+<header>🐾 Pet Shop</header>
 <main>
-  <section class="card">
-    <h2>Accounts</h2>
-    <table><thead><tr><th>Account</th><th>Holder</th><th>Balance</th></tr></thead>
-    <tbody id="accounts"></tbody></table>
-  </section>
-  <section class="card">
-    <h2>Transfer money</h2>
-    <form id="transfer">
-      <select id="from" required></select>
-      <select id="to" required></select>
-      <input id="amount" type="number" min="0.01" step="0.01" placeholder="Amount" required>
-      <button type="submit">Transfer</button>
+  <div id="filters"></div>
+  <div id="grid"></div>
+
+  <section class="panel">
+    <h2>Sell a pet</h2>
+    <form id="addForm">
+      <input name="name" placeholder="Pet name" maxlength="50" required>
+      <select name="category" id="addCategory" required></select>
+      <input name="breed" placeholder="Breed (e.g. Cockatiel)" maxlength="50" required>
+      <input name="age_months" type="number" min="0" max="600" placeholder="Age in months" required>
+      <select name="gender"><option>Male</option><option>Female</option><option selected>Unknown</option></select>
+      <input name="price" type="number" min="1" step="0.01" placeholder="Price (₹)" required>
+      <input name="description" placeholder="Short description" maxlength="300">
+      <button class="primary" type="submit">Add for sale</button>
     </form>
-    <div id="msg"></div>
-  </section>
-  <section class="card">
-    <h2>Recent transactions for <span id="txAcc"></span></h2>
-    <table><thead><tr><th>Time</th><th>From</th><th>To</th><th>Amount</th></tr></thead>
-    <tbody id="tx"></tbody></table>
   </section>
 </main>
-<script>
-const inr = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' });
-const $ = id => document.getElementById(id);
 
-function row(cells, numIdx) {
-  const tr = document.createElement('tr');
-  cells.forEach((c, i) => {
-    const td = document.createElement('td');
-    td.textContent = c;
-    if (i === numIdx) td.className = 'num';
-    tr.appendChild(td);
-  });
-  return tr;
+<dialog id="buyDialog">
+  <h3 id="buyTitle"></h3>
+  <form id="buyForm">
+    <input name="buyer_name" placeholder="Your name" maxlength="100" required>
+    <input name="buyer_phone" type="tel" placeholder="Phone number" minlength="7" maxlength="15" required>
+    <button class="primary" type="submit">Confirm purchase</button>
+    <button type="button" id="cancelBuy">Cancel</button>
+  </form>
+</dialog>
+
+<div id="msg"></div>
+
+<script>
+const ICONS = { 'Dog': '🐶', 'Cat': '🐱', 'Bird': '🐦', 'Fish': '🐟', 'Rabbit': '🐰',
+                'Small Animal': '🐹', 'Reptile': '🦎', 'Other': '🐾' };
+const inr = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
+const $ = id => document.getElementById(id);
+let cats = [];
+let current = '';      // selected category, '' means All
+let buyingId = null;
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
 }
 
-async function loadAccounts() {
-  const accounts = await (await fetch('/api/accounts')).json();
-  $('accounts').replaceChildren(...accounts.map(a =>
-    row([a.account_number, a.holder_name, inr.format(a.balance)], 2)));
-  for (const sel of [$('from'), $('to')]) {
-    const keep = sel.value;
-    sel.replaceChildren(...accounts.map(a =>
-      new Option(a.account_number + ' - ' + a.holder_name, a.account_number)));
-    if (keep) sel.value = keep;
-    else if (sel.id === 'to' && accounts[1]) sel.value = accounts[1].account_number;
+function ageText(m) {
+  if (m < 12) return m + (m === 1 ? ' month' : ' months');
+  const y = Math.floor(m / 12), r = m % 12;
+  return y + (y === 1 ? ' year' : ' years') + (r ? ' ' + r + ' mo' : '');
+}
+
+function toast(text, ok) {
+  const m = $('msg');
+  m.textContent = text;
+  m.style.background = ok ? '#1a7f37' : '#b42318';
+  m.style.display = 'block';
+  clearTimeout(toast.t);
+  toast.t = setTimeout(() => { m.style.display = 'none'; }, 3500);
+}
+
+function renderFilters() {
+  $('filters').replaceChildren(...['', ...cats].map(c => {
+    const b = el('button', c === current ? 'active' : '', c ? ICONS[c] + ' ' + c : 'All');
+    b.onclick = () => { current = c; renderFilters(); loadPets(); };
+    return b;
+  }));
+}
+
+async function loadPets() {
+  const url = '/api/pets' + (current ? '?category=' + encodeURIComponent(current) : '');
+  const pets = await (await fetch(url)).json();
+  if (!pets.length) {
+    $('grid').replaceChildren(el('p', 'meta', 'No pets in this category right now.'));
+    return;
+  }
+  $('grid').replaceChildren(...pets.map(p => {
+    const sold = p.status === 'Sold';
+    const card = el('div', 'card' + (sold ? ' sold' : ''));
+    const btn = el('button', 'primary', sold ? 'Sold' : 'Buy');
+    btn.disabled = sold;
+    btn.onclick = () => openBuy(p);
+    card.append(
+      el('div', 'emoji', ICONS[p.category] || '🐾'),
+      el('div', 'name', p.name),
+      el('div', 'meta', p.breed + ' · ' + ageText(p.age_months) + ' · ' + p.gender),
+      el('div', 'meta', p.description || ''),
+      el('div', 'price', inr.format(p.price)),
+      el('span', 'badge', p.status),
+      btn);
+    return card;
+  }));
+}
+
+function openBuy(p) {
+  buyingId = p.id;
+  $('buyTitle').textContent = 'Buy ' + p.name + ' for ' + inr.format(p.price);
+  $('buyForm').reset();
+  $('buyDialog').showModal();
+}
+$('cancelBuy').onclick = () => $('buyDialog').close();
+
+$('buyForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const body = Object.fromEntries(new FormData(e.target));
+  const res = await fetch('/api/pets/' + buyingId + '/buy', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const data = await res.json();
+  $('buyDialog').close();
+  toast(data.message || data.error, res.ok);
+  loadPets();
+});
+
+$('addForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const body = Object.fromEntries(new FormData(e.target));
+  body.age_months = Number(body.age_months);
+  const res = await fetch('/api/pets', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const data = await res.json();
+  toast(data.message || data.error, res.ok);
+  if (res.ok) e.target.reset();
+  loadPets();
+});
+
+async function init() {
+  try {
+    cats = await (await fetch('/api/categories')).json();
+    $('addCategory').replaceChildren(...cats.map(c => new Option(c, c)));
+    renderFilters();
+    await loadPets();
+  } catch (e) {
+    toast('Cannot reach the backend', false);
   }
 }
-
-async function loadTransactions() {
-  const acc = $('from').value;
-  if (!acc) return;
-  $('txAcc').textContent = acc;
-  const txs = await (await fetch('/api/accounts/' + encodeURIComponent(acc) + '/transactions')).json();
-  $('tx').replaceChildren(...txs.map(t => row([
-    new Date(t.created_at).toLocaleString('en-IN'), t.from_account, t.to_account, inr.format(t.amount)], 3)));
-}
-
-$('transfer').addEventListener('submit', async e => {
-  e.preventDefault();
-  const res = await fetch('/api/transfer', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: $('from').value, to: $('to').value, amount: $('amount').value })
-  });
-  const data = await res.json();
-  $('msg').textContent = data.message || data.error;
-  $('msg').style.color = res.ok ? '#15803d' : '#b91c1c';
-  if (res.ok) $('amount').value = '';
-  refresh();
-});
-$('from').addEventListener('change', loadTransactions);
-
-async function refresh() {
-  try { await loadAccounts(); await loadTransactions(); }
-  catch (e) { $('msg').textContent = 'Cannot reach backend'; }
-}
-refresh();
-setInterval(refresh, 5000);
+init();
+setInterval(() => loadPets().catch(() => {}), 10000);
 </script>
 </body>
 </html>
